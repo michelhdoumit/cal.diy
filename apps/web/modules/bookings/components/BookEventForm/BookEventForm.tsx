@@ -1,5 +1,6 @@
 import { getPaymentAppData } from "@calcom/app-store/_utils/payments/getPaymentAppData";
 import { useIsPlatformBookerEmbed } from "@calcom/atoms/hooks/useIsPlatformBookerEmbed";
+import dayjs from "@calcom/dayjs";
 import { useBookerStoreContext } from "@calcom/features/bookings/Booker/BookerStoreProvider";
 import { useBookerTime } from "@calcom/features/bookings/Booker/hooks/useBookerTime";
 import type { UseBookingFormReturnType } from "@calcom/features/bookings/Booker/hooks/useBookingForm";
@@ -21,6 +22,9 @@ import type { FieldError } from "react-hook-form";
 import type { IUseBookingErrors, IUseBookingLoadingStates } from "../../hooks/useBookings";
 import { BookingFields } from "./BookingFields";
 import { FormSkeleton } from "./Skeleton";
+
+const BUSINESS_HOURS_START = 9;
+const BUSINESS_HOURS_END = 18;
 
 type BookEventFormProps = {
   onCancel?: () => void;
@@ -88,6 +92,14 @@ export const BookEventForm = ({
     if (!eventType) return "USD";
     return getPaymentAppData(eventType)?.currency || "USD";
   }, [eventType]);
+
+  const outsideBusinessHoursTime = useMemo(() => {
+    if (!timeslot) return null;
+    const localTime = dayjs.utc(timeslot).tz(timezone);
+    const hour = localTime.hour();
+    if (hour >= BUSINESS_HOURS_START && hour < BUSINESS_HOURS_END) return null;
+    return localTime.format(timeFormat);
+  }, [timeslot, timezone, timeFormat]);
 
   if (eventQuery.isError) return <Alert severity="warning" message={t("error_booking_event")} />;
   if (eventQuery.isPending || !eventQuery.data) return <FormSkeleton />;
@@ -173,6 +185,17 @@ export const BookEventForm = ({
             />
           </div>
         ) : null}
+
+        {outsideBusinessHoursTime && (
+          <div data-testid="outside-business-hours-warning">
+            <Alert
+              className="my-2"
+              severity="warning"
+              title={t("outside_business_hours_title")}
+              message={t("outside_business_hours_description", { time: outsideBusinessHoursTime })}
+            />
+          </div>
+        )}
 
         {!isPlatform && (
           <div className="my-3 w-full text-xs text-subtle">
